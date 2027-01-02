@@ -86,26 +86,57 @@ db.execSync(`
 export const getFarms = (farmerId) =>
   db.getAllAsync("SELECT * FROM farms WHERE farmer_id = ?", farmerId);
 
-export const addFarm = (farmerId, name, location, area) =>
-  db.runAsync(
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+export const addFarm = (farmerId, name, location, area) => {
+  const cleanFarmerId = typeof farmerId === "string" ? farmerId.trim() : "";
+  const cleanName = typeof name === "string" ? name.trim() : "";
+  const cleanLocation = typeof location === "string" ? location.trim() : "";
+  const numericArea = Number(area);
+
+  if (!cleanFarmerId) throw new Error("Farmer ID is required");
+  if (cleanName.length < 2 || cleanName.length > 100) {
+    throw new Error("Farm name must be between 2 and 100 characters");
+  }
+  if (cleanLocation.length < 2 || cleanLocation.length > 100) {
+    throw new Error("Location must be between 2 and 100 characters");
+  }
+  if (!Number.isFinite(numericArea) || numericArea <= 0 || numericArea > 10000) {
+    throw new Error("Area must be a valid number between 0 and 10,000");
+  }
+
+  return db.runAsync(
     "INSERT INTO farms (farmer_id, farm_name, location, area) VALUES (?, ?, ?, ?)",
-    farmerId, name, location, area
+    cleanFarmerId, cleanName, cleanLocation, numericArea
   );
+};
 
 export const getSeasons = (farmId) =>
   db.getAllAsync("SELECT * FROM seasons JOIN crops USING (crop_id) WHERE farm_id = ?", farmId);
 
-export const addSeason = (farmId, cropId, name, date) =>
-  db.runAsync(
+export const addSeason = (farmId, cropId, name, date) => {
+  const cleanName = typeof name === "string" ? name.trim() : "";
+  if (!farmId || ![1, 2].includes(cropId)) throw new Error("Invalid farm or crop selection");
+  if (!cleanName) throw new Error("Season name is required");
+  if (typeof date !== "string" || !ISO_DATE_REGEX.test(date)) {
+    throw new Error("Planting date must be in YYYY-MM-DD format");
+  }
+  return db.runAsync(
     "INSERT INTO seasons (farm_id, crop_id, season_name, planting_date) VALUES (?, ?, ?, ?)",
-    farmId, cropId, name, date
+    farmId, cropId, cleanName, date
   );
+};
 
-export const harvestSeason = (seasonId, date) =>
-  db.runAsync(
+export const harvestSeason = (seasonId, date) => {
+  if (!seasonId) throw new Error("Invalid season ID");
+  if (typeof date !== "string" || !ISO_DATE_REGEX.test(date)) {
+    throw new Error("Harvest date must be in YYYY-MM-DD format");
+  }
+  return db.runAsync(
     "UPDATE seasons SET status = 'Harvested', harvesting_date = ? WHERE season_id = ?",
     date, seasonId
   );
+};
 
   export const deleteSeason = (seasonId) =>
   db.runAsync("DELETE FROM seasons WHERE season_id = ?", seasonId);

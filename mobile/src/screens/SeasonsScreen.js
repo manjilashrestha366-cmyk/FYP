@@ -266,11 +266,18 @@ export default function SeasonsScreen({ route }) {
   };
 
   const onPick = async (event, selected) => {
+    if (!picker || !selected || event?.type === "dismissed") {
+      setPicker(null);
+      return;
+    }
     const { season } = picker;
     setPicker(null);
     const date = format(selected);
 
     if (season) {
+      if (date <= season.planting_date) {
+        return Alert.alert("Invalid date", "Harvest date must be after the planting date");
+      }
       await harvestSeason(season.season_id, date);
       return load();
     }
